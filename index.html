@@ -112,30 +112,10 @@ th{position:sticky;top:0;background:#f7f9fb;z-index:2}
 
   <div id="kpis" class="grid kpis"></div>
 
-  <!-- PANEL BARU: Indikator Target Pemulihan & Status Sampling -->
-  <div class="target-section">
-    <section class="card">
-      <div class="card-head">
-        <h2>Target Pemulihan Kualitas TPH (Progress)</h2>
-        <span id="tkcTargetBadge" class="badge tkc">Tercapai TKC: 0%</span>
-      </div>
-      <p class="desc">Proporsi status kualitas terakhir terhadap total sub-grid. Target akhir pemulihan adalah <b>100% TKC (&le; 0,1%)</b>.</p>
-      <div class="stacked-bar" id="qualityStackedBar"></div>
-      <div id="qualityTargetGrid" class="target-breakdown"></div>
-    </section>
+  </div> <!-- penutup .grid.two (Monitoring TPH & Quality TPH) -->
 
-    <section class="card">
-      <div class="card-head">
-        <h2>Status Sampling TPH Progress</h2>
-        <span id="samplingPctBadge" class="badge" style="background:#e0f0ff;color:#12385e">Sudah Sampling: 0%</span>
-      </div>
-      <p class="desc">Perbandingan sub-grid yang <b>sudah dilakukan sampling TPH</b> (T1/T2/T3/Last) dengan yang <b>belum sampling</b>.</p>
-      <div class="stacked-bar" id="samplingStackedBar"></div>
-      <div id="samplingTargetGrid" class="sampling-breakdown"></div>
-    </section>
-  </div>
-
-  <section class="card drone-card">
+  <!-- LETAKKAN DI SINI (sesuai kotak merah) -->
+    <section class="card drone-card">
     <h2>Foto Udara Lokasi</h2>
     <p class="desc">Perbandingan kondisi lokasi <b>sebelum pemulihan</b> dan <b>saat pemulihan</b>.</p>
     <div class="drone-grid">
@@ -175,6 +155,29 @@ th{position:sticky;top:0;background:#f7f9fb;z-index:2}
           <div id="pq" class="list"></div>
         </div>
       </div>
+    </section>
+  </div>
+</div> <!-- penutup .grid.two (Monitoring TPH & Quality TPH) -->
+
+  <div class="target-section">
+    <section class="card">
+      <div class="card-head">
+        <h2>Target Pemulihan Kualitas TPH (Progress)</h2>
+        <span id="tkcTargetBadge" class="badge tkc">Tercapai TKC: 0%</span>
+      </div>
+      <p class="desc">Proporsi status kualitas terakhir terhadap total sub-grid. Target akhir pemulihan adalah <b>100% TKC (&le; 0,1%)</b>.</p>
+      <div class="stacked-bar" id="qualityStackedBar"></div>
+      <div id="qualityTargetGrid" class="target-breakdown"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Status Sampling TPH Progress</h2>
+        <span id="samplingPctBadge" class="badge" style="background:#e0f0ff;color:#12385e">Sudah Sampling: 0%</span>
+      </div>
+      <p class="desc">Perbandingan sub-grid yang <b>sudah dilakukan sampling TPH</b> (T1/T2/T3/Last) dengan yang <b>belum sampling</b>.</p>
+      <div class="stacked-bar" id="samplingStackedBar"></div>
+      <div id="samplingTargetGrid" class="sampling-breakdown"></div>
     </section>
   </div>
 
