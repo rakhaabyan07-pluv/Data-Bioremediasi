@@ -47,12 +47,38 @@ h3{font-size:13px;margin:16px 0 8px}
 table{width:100%;border-collapse:collapse;font-size:12px}
 th,td{padding:8px 7px;border-bottom:1px solid #e7ebf0;white-space:nowrap;text-align:left}
 th{position:sticky;top:0;background:#f7f9fb;z-index:2}
-.badge{padding:4px 7px;border-radius:999px;font-weight:700;font-size:10px}
+.badge{padding:4px 8px;border-radius:999px;font-weight:700;font-size:10px;display:inline-block}
 .tka{background:#fee7e7;color:#a22c2c}
 .tkb{background:#fff0d0;color:#936100}
 .tkc{background:#def4e6;color:#17683e}
-@media(max-width:1100px){.kpis{grid-template-columns:repeat(3,1fr)}.two{grid-template-columns:1fr}.bio-grid{grid-template-columns:repeat(3,1fr)}}
-@media(max-width:650px){.kpis{grid-template-columns:repeat(2,1fr)}.stats,.bio-grid{grid-template-columns:repeat(2,1fr)}}
+
+/* Panel Baru: Indikator Progres Target & Sampling */
+.target-section{margin-top:16px;display:grid;grid-template-columns:1.25fr 1fr;gap:16px}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.card-head h2{margin:0}
+.stacked-bar{height:22px;background:#e8eef5;border-radius:999px;overflow:hidden;display:flex;margin:12px 0;border:1px solid #dce4ee}
+.seg{height:100%;transition:width .4s ease;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700;overflow:hidden;white-space:nowrap}
+.seg-tkc{background:#1b7a48}
+.seg-tkb{background:#e09119}
+.seg-tka{background:#c93434}
+.seg-sampled{background:#1c6da4}
+.seg-unsampled{background:#cbd5e1;color:#334155}
+.target-breakdown{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.sampling-breakdown{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.tbox{background:#f8fafc;border:1px solid #e4e9ef;border-radius:10px;padding:10px 8px;text-align:center}
+.tbox b{display:block;font-size:19px;margin:2px 0}
+.tbox span{font-size:11px;color:#52606d;display:block}
+.tbox small{font-size:10px;color:#687487}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+
+/* Filter Cepat Tabel */
+.quick-filters{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 12px;align-items:center}
+.qf-btn{border:1px solid #dce3eb;background:#f8fafc;color:#334155;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;transition:.15s}
+.qf-btn:hover{background:#eef3f8}
+.qf-btn.active{background:#12385e;color:#fff;border-color:#12385e}
+
+@media(max-width:1100px){.kpis{grid-template-columns:repeat(3,1fr)}.two,.target-section{grid-template-columns:1fr}.bio-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:650px){.kpis{grid-template-columns:repeat(2,1fr)}.stats,.bio-grid,.target-breakdown{grid-template-columns:repeat(2,1fr)}}
 .quality-card{min-height:100%}
 .quality-charts{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:14px}
 .quality-panel{border:1px solid #e5eaf0;border-radius:12px;padding:14px;background:#fbfcfe}
@@ -85,6 +111,29 @@ th{position:sticky;top:0;background:#f7f9fb;z-index:2}
   </div>
 
   <div id="kpis" class="grid kpis"></div>
+
+  <!-- PANEL BARU: Indikator Target Pemulihan & Status Sampling -->
+  <div class="target-section">
+    <section class="card">
+      <div class="card-head">
+        <h2>Target Pemulihan Kualitas TPH (Progress)</h2>
+        <span id="tkcTargetBadge" class="badge tkc">Tercapai TKC: 0%</span>
+      </div>
+      <p class="desc">Proporsi status kualitas terakhir terhadap total sub-grid. Target akhir pemulihan adalah <b>100% TKC (&le; 0,1%)</b>.</p>
+      <div class="stacked-bar" id="qualityStackedBar"></div>
+      <div id="qualityTargetGrid" class="target-breakdown"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Status Sampling TPH Progress</h2>
+        <span id="samplingPctBadge" class="badge" style="background:#e0f0ff;color:#12385e">Sudah Sampling: 0%</span>
+      </div>
+      <p class="desc">Perbandingan sub-grid yang <b>sudah dilakukan sampling TPH</b> (T1/T2/T3/Last) dengan yang <b>belum sampling</b>.</p>
+      <div class="stacked-bar" id="samplingStackedBar"></div>
+      <div id="samplingTargetGrid" class="sampling-breakdown"></div>
+    </section>
+  </div>
 
   <section class="card drone-card">
     <h2>Foto Udara Lokasi</h2>
@@ -157,8 +206,19 @@ th{position:sticky;top:0;background:#f7f9fb;z-index:2}
   </section>
 
   <section class="card" style="margin-top:16px">
-    <h2>Detail Data TPH & Quality</h2>
+    <div class="card-head">
+      <h2>Detail Data TPH & Quality</h2>
+      <span id="tableCountInfo" class="sub">Menampilkan 0 sub-grid</span>
+    </div>
     <p class="desc">Data lengkap grid/subgrid yang diambil langsung dari Google Sheets CSV.</p>
+    <div class="quick-filters" id="quickFilters">
+      <button class="qf-btn active" onclick="setQuickFilter('ALL', this)">Semua</button>
+      <button class="qf-btn" onclick="setQuickFilter('TKC', this)">Sudah TKC</button>
+      <button class="qf-btn" onclick="setQuickFilter('TKB', this)">TKB</button>
+      <button class="qf-btn" onclick="setQuickFilter('TKA', this)">TKA</button>
+      <button class="qf-btn" onclick="setQuickFilter('NOT_TKC', this)">Belum TKC</button>
+      <button class="qf-btn" onclick="setQuickFilter('UNSAMPLED', this)">Belum Sampling TPH</button>
+    </div>
     <div class="tablewrap">
       <table>
         <thead>
@@ -205,6 +265,7 @@ const DRONE_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTcaC_R_T
 const SHEETS = Object.keys(CSV_URLS);
 let selectedLoc = SHEETS[0];
 let chartInstances = {};
+let activeQuickFilter = "ALL";
 
 function init() {
   const select = document.getElementById("loc");
@@ -227,7 +288,6 @@ function loadSheetData() {
   const statusEl = document.getElementById("syncStatus");
   statusEl.textContent = "⏳ Membaca data CSV untuk " + selectedLoc + "...";
 
-  // Memuat data tabular utama
   Papa.parse(CSV_URLS[selectedLoc], {
     download: true,
     header: false,
@@ -242,11 +302,9 @@ function loadSheetData() {
     }
   });
 
-  // Memuat data Foto Drone secara terpisah
   loadDronePhotos();
 }
 
-// Fungsi Pembuat Tampilan Foto Drone
 function loadDronePhotos() {
   const beforeContainer = document.getElementById("droneBefore");
   const afterContainer = document.getElementById("droneAfter");
@@ -265,7 +323,6 @@ function loadDronePhotos() {
         return;
       }
 
-      // Cari baris yang mencantumkan lokasi terpilih (contoh: '4D-26')
       const targetRow = rows.find(row => {
         return row.some(cell => {
           const val = String(cell || "").trim().toUpperCase();
@@ -274,7 +331,6 @@ function loadDronePhotos() {
       });
 
       if (targetRow) {
-        // Ambil sel/kolom yang berisi URL/Link HTTP
         const linkCells = targetRow.filter(cell => {
           const val = String(cell || "").trim();
           return val.startsWith("http://") || val.startsWith("https://") || val.includes("drive.google.com");
@@ -306,7 +362,6 @@ function showEmptyDrone(msg) {
   document.getElementById("droneAfter").innerHTML = `<div class="drone-empty">${msg}</div>`;
 }
 
-// Parser URL Google Drive agar bisa dirender sebagai Gambar
 function formatImageUrl(url) {
   if (!url) return "";
   let cleanUrl = String(url).trim();
@@ -337,7 +392,6 @@ function processAndRender(rawRows) {
   }) : [];
     
   const subHeaders = rawRows[5] ? rawRows[5].map(v => String(v || "").trim().toUpperCase()) : [];
-  const midHeaders = rawRows[4] ? rawRows[4].map(v => String(v || "").trim().toUpperCase()) : [];
 
   const findExactCol = (exactKeywords, fallbackKeywords = []) => {
     let idx = subHeaders.findIndex(text => 
@@ -403,23 +457,32 @@ function processAndRender(rawRows) {
   const isValid = (val) => {
     if (val === null || val === undefined) return false;
     const str = String(val).trim().toUpperCase();
-    return str !== "" && str !== "-" && str !== "0" && str !== "FALSE" && str !== "N/A";
+    return str !== "" && str !== "-" && str !== "FALSE" && str !== "N/A";
   };
 
   let cInit = 0, cT1 = 0, cT2 = 0, cT3 = 0, cLast = 0, cBioS = 0, cBioA = 0, cTPC = 0, cSoil = 0;
+  let cSampledTph = 0; // Jumlah sub-grid yang sudah ada minimal 1 data sampling progress (T1/T2/T3/Last)
   let initQ = { TKA: 0, TKB: 0, TKC: 0 };
   let progQ = { TKA: 0, TKB: 0, TKC: 0 };
   let matSum = { Urea: 0, TSP: 0, Dolomit: 0, Kohe: 0, Bulking: 0 };
 
   dataRows.forEach(r => {
-    if (idxInit !== -1 && isValid(r[idxInit])) cInit++;
-    if (idxT1 !== -1 && isValid(r[idxT1])) cT1++;
-    if (idxT2 !== -1 && isValid(r[idxT2])) cT2++;
-    if (idxT3 !== -1 && isValid(r[idxT3])) cT3++;
-    if (idxLast !== -1 && isValid(r[idxLast])) cLast++;
+    const hasInit = idxInit !== -1 && isValid(r[idxInit]);
+    const hasT1   = idxT1   !== -1 && isValid(r[idxT1]);
+    const hasT2   = idxT2   !== -1 && isValid(r[idxT2]);
+    const hasT3   = idxT3   !== -1 && isValid(r[idxT3]);
+    const hasLast = idxLast !== -1 && isValid(r[idxLast]);
+
+    if (hasInit) cInit++;
+    if (hasT1)   cT1++;
+    if (hasT2)   cT2++;
+    if (hasT3)   cT3++;
+    if (hasLast) cLast++;
+    if (hasT1 || hasT2 || hasT3 || hasLast) cSampledTph++;
+
     if (idxBioS !== -1 && isValid(r[idxBioS])) cBioS++;
     if (idxBioA !== -1 && isValid(r[idxBioA])) cBioA++;
-    if (idxTPC !== -1 && isValid(r[idxTPC])) cTPC++;
+    if (idxTPC  !== -1 && isValid(r[idxTPC]))  cTPC++;
     if (idxSoil !== -1 && isValid(r[idxSoil])) cSoil++;
 
     if (idxInitQ !== -1 && r[idxInitQ]) {
@@ -455,6 +518,9 @@ function processAndRender(rawRows) {
     <div class="card"><div class="label">Inisial Soil</div><div class="value">${cSoil}</div><div class="sub">${Math.round(cSoil/(totalGrid||1)*100)}% dari Total Grid</div></div>
   `;
 
+  // Render Panel Baru: Target TKC/TKB/TKA & Status Sampling TPH
+  renderTargetAndSamplingCards(progQ, cSampledTph, totalGrid);
+
   renderTphChart([cT1, cT2, cT3, cLast]);
   document.getElementById("stats").innerHTML = `
     <div class="stat"><b>${cT1}</b><span>Monitoring T1</span></div>
@@ -479,7 +545,75 @@ function processAndRender(rawRows) {
 
   renderTableByIndex(dataRows, {
     idxGrid, idxSub, idxInit, idxInitQ, idxT1, idxT2, idxT3, idxLast, idxProgQ, idxUrea, idxTSP, idxDolo, idxKohe, idxBulk
-  });
+  }, isValid);
+}
+
+function renderTargetAndSamplingCards(progQ, cSampledTph, total) {
+  const pct = (n) => total > 0 ? ((n / total) * 100).toFixed(1) : "0.0";
+
+  const countTKC = progQ.TKC || 0;
+  const countTKB = progQ.TKB || 0;
+  const countTKA = progQ.TKA || 0;
+  const countNoStatus = Math.max(0, total - (countTKC + countTKB + countTKA));
+  const sisaTargetTkc = Math.max(0, total - countTKC);
+
+  document.getElementById("tkcTargetBadge").textContent = `Tercapai TKC: ${countTKC}/${total} (${pct(countTKC)}%)`;
+
+  document.getElementById("qualityStackedBar").innerHTML = total === 0 ? "" : `
+    <div class="seg seg-tkc" style="width:${pct(countTKC)}%" title="TKC: ${countTKC} (${pct(countTKC)}%)">${countTKC > 0 ? pct(countTKC) + "%" : ""}</div>
+    <div class="seg seg-tkb" style="width:${pct(countTKB)}%" title="TKB: ${countTKB} (${pct(countTKB)}%)">${countTKB > 0 ? pct(countTKB) + "%" : ""}</div>
+    <div class="seg seg-tka" style="width:${pct(countTKA)}%" title="TKA: ${countTKA} (${pct(countTKA)}%)">${countTKA > 0 ? pct(countTKA) + "%" : ""}</div>
+    <div class="seg seg-unsampled" style="width:${pct(countNoStatus)}%" title="Belum Ada Status: ${countNoStatus} (${pct(countNoStatus)}%)">${countNoStatus > 0 ? pct(countNoStatus) + "%" : ""}</div>
+  `;
+
+  document.getElementById("qualityTargetGrid").innerHTML = `
+    <div class="tbox">
+      <span><i class="dot" style="background:#1b7a48"></i>Sudah TKC</span>
+      <b style="color:#17683e">${countTKC}</b>
+      <small>${pct(countTKC)}% tercapai</small>
+    </div>
+    <div class="tbox">
+      <span><i class="dot" style="background:#e09119"></i>Masih TKB</span>
+      <b style="color:#936100">${countTKB}</b>
+      <small>${pct(countTKB)}% dari total</small>
+    </div>
+    <div class="tbox">
+      <span><i class="dot" style="background:#c93434"></i>Masih TKA</span>
+      <b style="color:#a22c2c">${countTKA}</b>
+      <small>${pct(countTKA)}% dari total</small>
+    </div>
+    <div class="tbox">
+      <span>Sisa Target TKC</span>
+      <b>${sisaTargetTkc}</b>
+      <small>${countNoStatus > 0 ? `${countNoStatus} belum dinilai` : "Semua sudah dinilai"}</small>
+    </div>
+  `;
+
+  const unsampledCount = Math.max(0, total - cSampledTph);
+  document.getElementById("samplingPctBadge").textContent = `Sudah Sampling: ${cSampledTph}/${total} (${pct(cSampledTph)}%)`;
+
+  document.getElementById("samplingStackedBar").innerHTML = total === 0 ? "" : `
+    <div class="seg seg-sampled" style="width:${pct(cSampledTph)}%" title="Sudah Sampling: ${cSampledTph} (${pct(cSampledTph)}%)">${cSampledTph > 0 ? pct(cSampledTph) + "%" : ""}</div>
+    <div class="seg seg-unsampled" style="width:${pct(unsampledCount)}%" title="Belum Sampling: ${unsampledCount} (${pct(unsampledCount)}%)">${unsampledCount > 0 ? pct(unsampledCount) + "%" : ""}</div>
+  `;
+
+  document.getElementById("samplingTargetGrid").innerHTML = `
+    <div class="tbox">
+      <span>Total Sub-Grid</span>
+      <b>${total}</b>
+      <small>100% area lokasi</small>
+    </div>
+    <div class="tbox">
+      <span><i class="dot" style="background:#1c6da4"></i>Sudah Sampling</span>
+      <b style="color:#12385e">${cSampledTph}</b>
+      <small>${pct(cSampledTph)}% sudah diuji</small>
+    </div>
+    <div class="tbox">
+      <span><i class="dot" style="background:#94a3b8"></i>Belum Sampling</span>
+      <b style="color:#475569">${unsampledCount}</b>
+      <small>${pct(unsampledCount)}% belum diuji</small>
+    </div>
+  `;
 }
 
 function renderTphChart(dataCounts) {
@@ -551,12 +685,12 @@ function renderProgressLists(cInit, cTPC, cSoil, cBioS, cBioA, total) {
   `;
 }
 
-function renderTableByIndex(rows, idxs) {
+function renderTableByIndex(rows, idxs, isValid) {
   const tbody = document.getElementById("body");
   tbody.innerHTML = "";
 
   const getBadge = (val) => {
-    if (!val) return "-";
+    if (!val || val === "-") return "-";
     const v = String(val).trim().toUpperCase();
     if (v === "TKA") return `<span class="badge tka">TKA</span>`;
     if (v === "TKB") return `<span class="badge tkb">TKB</span>`;
@@ -564,10 +698,18 @@ function renderTableByIndex(rows, idxs) {
     return val;
   };
 
-  const getVal = (row, idx) => (idx !== -1 && row[idx]) ? row[idx] : "-";
+  const getVal = (row, idx) => (idx !== -1 && row[idx] !== undefined && String(row[idx]).trim() !== "") ? row[idx] : "-";
 
   rows.forEach((r, idx) => {
+    const progStatus = idxs.idxProgQ !== -1 ? String(r[idxs.idxProgQ] || "").trim().toUpperCase() : "";
+    const isSampled = (idxs.idxT1 !== -1 && isValid(r[idxs.idxT1])) ||
+                      (idxs.idxT2 !== -1 && isValid(r[idxs.idxT2])) ||
+                      (idxs.idxT3 !== -1 && isValid(r[idxs.idxT3])) ||
+                      (idxs.idxLast !== -1 && isValid(r[idxs.idxLast]));
+
     const tr = document.createElement("tr");
+    tr.dataset.prog = progStatus;
+    tr.dataset.sampled = isSampled ? "1" : "0";
     tr.innerHTML = `
       <td>${idx + 1}</td>
       <td>${getVal(r, idxs.idxGrid)}</td>
@@ -587,15 +729,41 @@ function renderTableByIndex(rows, idxs) {
     `;
     tbody.appendChild(tr);
   });
+
+  filterTable();
+}
+
+function setQuickFilter(mode, btn) {
+  activeQuickFilter = mode;
+  document.querySelectorAll(".qf-btn").forEach(b => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  filterTable();
 }
 
 function filterTable() {
   const query = document.getElementById("search").value.toLowerCase();
   const rows = document.querySelectorAll("#body tr");
+  let visibleCount = 0;
+
   rows.forEach(tr => {
     const text = tr.innerText.toLowerCase();
-    tr.style.display = text.includes(query) ? "" : "none";
+    const prog = tr.dataset.prog || "";
+    const sampled = tr.dataset.sampled === "1";
+
+    let matchQuick = true;
+    if (activeQuickFilter === "TKC") matchQuick = (prog === "TKC");
+    else if (activeQuickFilter === "TKB") matchQuick = (prog === "TKB");
+    else if (activeQuickFilter === "TKA") matchQuick = (prog === "TKA");
+    else if (activeQuickFilter === "NOT_TKC") matchQuick = (prog !== "TKC");
+    else if (activeQuickFilter === "UNSAMPLED") matchQuick = !sampled;
+
+    const show = text.includes(query) && matchQuick;
+    tr.style.display = show ? "" : "none";
+    if (show) visibleCount++;
   });
+
+  const infoEl = document.getElementById("tableCountInfo");
+  if (infoEl) infoEl.textContent = `Menampilkan ${visibleCount} dari ${rows.length} sub-grid`;
 }
 
 window.onload = init;
