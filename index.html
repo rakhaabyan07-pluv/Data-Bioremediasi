@@ -112,7 +112,8 @@ th{position:sticky;top:0;background:#f7f9fb;z-index:2}
 
   <div id="kpis" class="grid kpis"></div>
 
-  <section class="card drone-card">
+  <!-- LETAKKAN DI SINI UNTUK UI -->
+    <section class="card drone-card">
     <h2>Foto Udara Lokasi</h2>
     <p class="desc">Perbandingan kondisi lokasi <b>sebelum pemulihan</b> dan <b>saat pemulihan</b>.</p>
     <div class="drone-grid">
@@ -262,4 +263,550 @@ const CSV_URLS = {
   "5B-41":  "https://docs.google.com/spreadsheets/d/e/2PACX-1vTcaC_R_TZJBD9yL4eYoIowjLHy-bu4-BiYfplv_LZdHoELcNenvx3xu1lBeAFedw/pub?gid=1215100269&single=true&output=csv",
   "5A-58B": "https://docs.google.com/spreadsheets/d/e/2PACX-1vTcaC_R_TZJBD9yL4eYoIowjLHy-bu4-BiYfplv_LZdHoELcNenvx3xu1lBeAFedw/pub?gid=418720547&single=true&output=csv",
   "5C-69B": "https://docs.google.com/spreadsheets/d/e/2PACX-1vTcaC_R_TZJBD9yL4eYoIowjLHy-bu4-BiYfplv_LZdHoELcNenvx3xu1lBeAFedw/pub?gid=1523187989&single=true&output=csv",
-  "4E-21":  "
+  "4E-21":  "https://docs.google.com/spreadsheets/d/e/2PACX-1vTcaC_R_TZJBD9yL4eYoIowjLHy-bu4-BiYfplv_LZdHoELcNenvx3xu1lBeAFedw/pub?gid=1531056312&single=true&output=csv",
+  "5B-88":  "https://docs.google.com/spreadsheets/d/e/2PACX-1vTcaC_R_TZJBD9yL4eYoIowjLHy-bu4-BiYfplv_LZdHoELcNenvx3xu1lBeAFedw/pub?gid=1245004392&single=true&output=csv"
+};
+
+// 2. URL Khusus Sheet Foto Drone (Dipisah dari dropdown utama)
+const DRONE_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTcaC_R_TZJBD9yL4eYoIowjLHy-bu4-BiYfplv_LZdHoELcNenvx3xu1lBeAFedw/pub?gid=2008565642&single=true&output=csv";
+
+const SHEETS = Object.keys(CSV_URLS);
+let selectedLoc = SHEETS[0];
+let chartInstances = {};
+let activeQuickFilter = "ALL";
+
+function init() {
+  const select = document.getElementById("loc");
+  SHEETS.forEach(s => {
+    const opt = document.createElement("option");
+    opt.value = s;
+    opt.textContent = "LOKASI MINAS / " + s;
+    select.appendChild(opt);
+  });
+
+  select.addEventListener("change", (e) => {
+    selectedLoc = e.target.value;
+    loadSheetData();
+  });
+
+  loadSheetData();
+}
+
+function loadSheetData() {
+  const statusEl = document.getElementById("syncStatus");
+  statusEl.textContent = "⏳ Membaca data CSV untuk " + selectedLoc + "...";
+
+  Papa.parse(CSV_URLS[selectedLoc], {
+    download: true,
+    header: false,
+    skipEmptyLines: false,
+    complete: function(results) {
+      statusEl.textContent = "✅ Data terhubung (" + selectedLoc + "): " + new Date().toLocaleTimeString();
+      processAndRender(results.data);
+    },
+    error: function(err) {
+      console.error(err);
+      statusEl.textContent = "❌ Gagal mengunduh CSV. Pastikan akses spreadsheet sudah publik.";
+    }
+  });
+
+  loadDronePhotos();
+}
+
+function loadDronePhotos() {
+  const beforeContainer = document.getElementById("droneBefore");
+  const afterContainer = document.getElementById("droneAfter");
+
+  beforeContainer.innerHTML = `<div class="drone-empty">⏳ Memuat Foto Sebelum...</div>`;
+  afterContainer.innerHTML = `<div class="drone-empty">⏳ Memuat Foto Saat Pemulihan...</div>`;
+
+  Papa.parse(DRONE_CSV_URL, {
+    download: true,
+    header: false,
+    skipEmptyLines: true,
+    complete: function(results) {
+      const rows = results.data;
+      if (!rows || rows.length === 0) {
+        showEmptyDrone("Data sheet FOTO DRONE kosong");
+        return;
+      }
+
+      const targetRow = rows.find(row => {
+        return row.some(cell => {
+          const val = String(cell || "").trim().toUpperCase();
+          return val === selectedLoc.toUpperCase() || val.includes(selectedLoc.toUpperCase());
+        });
+      });
+
+      if (targetRow) {
+        const linkCells = targetRow.filter(cell => {
+          const val = String(cell || "").trim();
+          return val.startsWith("http://") || val.startsWith("https://") || val.includes("drive.google.com");
+        });
+
+        const beforeUrl = formatImageUrl(linkCells[0]);
+        const afterUrl = formatImageUrl(linkCells[1]);
+
+        beforeContainer.innerHTML = beforeUrl 
+          ? `<img src="${beforeUrl}" class="drone-photo" alt="Sebelum Pemulihan ${selectedLoc}" onerror="this.outerHTML='<div class=\\'drone-empty\\'>Gagal memuat gambar.<br>Pastikan izin berbagi Google Drive diset ke PUBLIC.</div>'">`
+          : `<div class="drone-empty">Foto Udara Sebelum Pemulihan Belum Tersedia (${selectedLoc})</div>`;
+
+        afterContainer.innerHTML = afterUrl 
+          ? `<img src="${afterUrl}" class="drone-photo" alt="Saat Pemulihan ${selectedLoc}" onerror="this.outerHTML='<div class=\\'drone-empty\\'>Gagal memuat gambar.<br>Pastikan izin berbagi Google Drive diset ke PUBLIC.</div>'">`
+          : `<div class="drone-empty">Foto Udara Saat Pemulihan Belum Tersedia (${selectedLoc})</div>`;
+      } else {
+        showEmptyDrone(`Foto Udara (${selectedLoc}) Belum Terdaftar di Sheet FOTO DRONE`);
+      }
+    },
+    error: function(err) {
+      console.error(err);
+      showEmptyDrone(`Gagal Mengambil Data CSV Foto (${selectedLoc})`);
+    }
+  });
+}
+
+function showEmptyDrone(msg) {
+  document.getElementById("droneBefore").innerHTML = `<div class="drone-empty">${msg}</div>`;
+  document.getElementById("droneAfter").innerHTML = `<div class="drone-empty">${msg}</div>`;
+}
+
+function formatImageUrl(url) {
+  if (!url) return "";
+  let cleanUrl = String(url).trim();
+
+  if (cleanUrl.includes("drive.google.com")) {
+    let fileId = "";
+    if (cleanUrl.includes("/d/")) {
+      fileId = cleanUrl.split("/d/")[1].split("/")[0].split("?")[0];
+    } else if (cleanUrl.includes("id=")) {
+      fileId = cleanUrl.split("id=")[1].split("&")[0];
+    }
+
+    if (fileId) {
+      return `https://lh3.googleusercontent.com/d/${fileId}=s1000`;
+    }
+  }
+  return cleanUrl;
+}
+
+function processAndRender(rawRows) {
+  if (!rawRows || rawRows.length < 7) return;
+
+  const combinedHeaders = rawRows[0] ? rawRows[0].map((_, colIndex) => {
+    return rawRows.slice(0, 6)
+      .map(row => String(row[colIndex] || "").trim())
+      .filter(Boolean)
+      .join(" ");
+  }) : [];
+
+  const subHeaders = rawRows[5] ? rawRows[5].map(v => String(v || "").trim().toUpperCase()) : [];
+
+  const findExactCol = (exactKeywords, fallbackKeywords = []) => {
+    let idx = subHeaders.findIndex(text => 
+      exactKeywords.some(kw => text.replace(/[^A-Z0-9]/g, "") === kw.replace(/[^A-Z0-9]/g, ""))
+    );
+    if (idx !== -1) return idx;
+
+    idx = combinedHeaders.findIndex(headerText => {
+      const cleanHeader = headerText.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+      return exactKeywords.some(kw => cleanHeader.includes(kw.replace(/[^a-zA-Z0-9]/g, "").toUpperCase()));
+    });
+    if (idx !== -1) return idx;
+
+    if (fallbackKeywords.length > 0) {
+      return combinedHeaders.findIndex(headerText => {
+        const cleanHeader = headerText.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+        return fallbackKeywords.some(kw => cleanHeader.includes(kw.replace(/[^a-zA-Z0-9]/g, "").toUpperCase()));
+      });
+    }
+
+    return -1;
+  };
+
+  const idxGrid  = findExactCol(["GRIDID", "IDGRID", "GRID"]);
+  const idxSub   = findExactCol(["SUBGRID", "SUB"]);
+  const idxInit  = findExactCol(["INITIALTPH", "INISIALTPH"]);
+  const idxInitQ = findExactCol(["INITIALQUALITY", "QUALITYINITIAL", "INITQUALITY", "INITIALQLTY"]);
+  const idxT1    = findExactCol(["T1"]);
+  const idxT2    = findExactCol(["T2"]);
+  const idxT3    = findExactCol(["T3"]);
+  const idxLast  = findExactCol(["LASTTPH", "LAST"]);
+  const idxProgQ = findExactCol(["PROGRESSQUALITY", "QUALITYPROGRESS", "PROGQUALITY", "LAST QLTY"]);
+  const idxBioS  = findExactCol(["BIOSTIMULASI", "STIMULASI"]);
+  const idxBioA  = findExactCol(["BIOAUGMENTASI", "AUGMENTASI"]);
+
+  const idxTPC   = findExactCol(["INISIAL TPC", "INITIAL TPC", "INISIALTPC"], ["TPC"]);
+  const idxSoil  = findExactCol(["INISIAL PH", "INITIAL PH", "INISIALPH", "SOIL", "SUHU", "KELEMBABAN"]);
+
+  const idxUrea  = findExactCol(["UREA"]);
+  const idxTSP   = findExactCol(["TSP"]);
+  const idxDolo  = findExactCol(["DOLOMIT", "DOLOMITE"]);
+  const idxKohe  = findExactCol(["KOHE"]);
+  const idxBulk  = findExactCol(["BULKING", "BULKINGAGENT"]);
+
+  const rawDataSlice = rawRows.slice(6);
+  const dataRows = [];
+
+  for (let i = 0; i < rawDataSlice.length; i++) {
+    const row = rawDataSlice[i];
+    const rowText = row.join(" ").toUpperCase();
+    if (rowText.includes("TOTAL")) {
+      break;
+    }
+
+    const gridVal = idxGrid !== -1 ? String(row[idxGrid] || "").trim() : "";
+    const subVal = idxSub !== -1 ? String(row[idxSub] || "").trim() : "";
+
+    if (gridVal !== "" || subVal !== "") {
+      dataRows.push(row);
+    }
+  }
+
+  const isValid = (val) => {
+    if (val === null || val === undefined) return false;
+    const str = String(val).trim().toUpperCase();
+    return str !== "" && str !== "-" && str !== "FALSE" && str !== "N/A";
+  };
+
+  let cInit = 0, cT1 = 0, cT2 = 0, cT3 = 0, cLast = 0, cBioS = 0, cBioA = 0, cTPC = 0, cSoil = 0;
+  let cSampledTph = 0;
+  let initQ = { TKA: 0, TKB: 0, TKC: 0 };
+  let progQ = { TKA: 0, TKB: 0, TKC: 0 };
+  let matSum = { Urea: 0, TSP: 0, Dolomit: 0, Kohe: 0, Bulking: 0 };
+
+  dataRows.forEach(r => {
+    const hasInit = idxInit !== -1 && isValid(r[idxInit]);
+    const hasT1   = idxT1   !== -1 && isValid(r[idxT1]);
+    const hasT2   = idxT2   !== -1 && isValid(r[idxT2]);
+    const hasT3   = idxT3   !== -1 && isValid(r[idxT3]);
+    const hasLast = idxLast !== -1 && isValid(r[idxLast]);
+
+    if (hasInit) cInit++;
+    if (hasT1)   cT1++;
+    if (hasT2)   cT2++;
+    if (hasT3)   cT3++;
+    if (hasLast) cLast++;
+    if (hasT1 || hasT2 || hasT3 || hasLast) cSampledTph++;
+
+    if (idxBioS !== -1 && isValid(r[idxBioS])) cBioS++;
+    if (idxBioA !== -1 && isValid(r[idxBioA])) cBioA++;
+    if (idxTPC  !== -1 && isValid(r[idxTPC]))  cTPC++;
+    if (idxSoil !== -1 && isValid(r[idxSoil])) cSoil++;
+
+    if (idxInitQ !== -1 && r[idxInitQ]) {
+      const q = String(r[idxInitQ]).trim().toUpperCase();
+      if (initQ[q] !== undefined) initQ[q]++;
+    }
+    if (idxProgQ !== -1 && r[idxProgQ]) {
+      const q = String(r[idxProgQ]).trim().toUpperCase();
+      if (progQ[q] !== undefined) progQ[q]++;
+    }
+
+    const parseNum = (v) => {
+      if (!v) return 0;
+      const n = parseFloat(String(v).replace(",", ".").replace(/[^0-9.]/g, ""));
+      return isNaN(n) ? 0 : n;
+    };
+
+    if (idxUrea !== -1) matSum.Urea += parseNum(r[idxUrea]);
+    if (idxTSP !== -1) matSum.TSP += parseNum(r[idxTSP]);
+    if (idxDolo !== -1) matSum.Dolomit += parseNum(r[idxDolo]);
+    if (idxKohe !== -1) matSum.Kohe += parseNum(r[idxKohe]);
+    if (idxBulk !== -1) matSum.Bulking += parseNum(r[idxBulk]);
+  });
+
+  const totalGrid = dataRows.length;
+
+  document.getElementById("kpis").innerHTML = `
+    <div class="card"><div class="label">Total Sub-Grid</div><div class="value">${totalGrid}</div><div class="sub">Total area lokasi</div></div>
+    <div class="card"><div class="label">Inisial TPH</div><div class="value">${cInit}</div><div class="sub">${Math.round(cInit/(totalGrid||1)*100)}% dari Total Grid</div></div>
+    <div class="card"><div class="label">Biostimulasi</div><div class="value">${cBioS}</div><div class="sub">${Math.round(cBioS/(totalGrid||1)*100)}% dari Total Grid</div></div>
+    <div class="card"><div class="label">Bioaugmentasi</div><div class="value">${cBioA}</div><div class="sub">${Math.round(cBioA/(totalGrid||1)*100)}% dari Total Grid</div></div>
+    <div class="card"><div class="label">Inisial TPC</div><div class="value">${cTPC}</div><div class="sub">${Math.round(cTPC/(totalGrid||1)*100)}% dari Total Grid</div></div>
+    <div class="card"><div class="label">Inisial Soil</div><div class="value">${cSoil}</div><div class="sub">${Math.round(cSoil/(totalGrid||1)*100)}% dari Total Grid</div></div>
+  `;
+
+  renderTargetAndSamplingCards(progQ, cSampledTph, totalGrid);
+
+  renderTphChart([cT1, cT2, cT3, cLast]);
+  document.getElementById("stats").innerHTML = `
+    <div class="stat"><b>${cT1}</b><span>Monitoring T1</span></div>
+    <div class="stat"><b>${cT2}</b><span>Monitoring T2</span></div>
+    <div class="stat"><b>${cT3}</b><span>Monitoring T3</span></div>
+    <div class="stat"><b>${cLast}</b><span>Last TPH</span></div>
+    <div class="stat"><b>${totalGrid}</b><span>Total Sub-grid</span></div>
+  `;
+
+  renderQualityCharts(initQ, progQ, totalGrid);
+
+  document.getElementById("biostats").innerHTML = `
+    <div class="bioitem"><b>${matSum.Urea.toLocaleString()}</b><span>Urea (Kg)</span></div>
+    <div class="bioitem"><b>${matSum.TSP.toLocaleString()}</b><span>TSP (Kg)</span></div>
+    <div class="bioitem"><b>${matSum.Dolomit.toLocaleString()}</b><span>Dolomit (Kg)</span></div>
+    <div class="bioitem"><b>${matSum.Kohe.toLocaleString()}</b><span>Kohe (Ton)</span></div>
+    <div class="bioitem"><b>${matSum.Bulking.toLocaleString()}</b><span>Bulking Agent (m³)</span></div>
+  `;
+  renderMaterialChart(matSum);
+
+  // --- DETEKSI & HITUNG PROGRESS TPC (INISIAL + TPC 1..4) & SOIL (INISIAL + SOIL 1..5) ---
+  const idxInitTPC = findExactCol(["INISIALTPC", "INITIALTPC"], ["TPC"]);
+  const idxInitPH  = findExactCol(["INISIALPH", "INITIALPH"], ["PH"]);
+
+  const nextHeaderTPC = idxInitTPC !== -1 ? String(subHeaders[idxInitTPC + 1] || combinedHeaders[idxInitTPC + 1] || "").toUpperCase() : "";
+  const isPairedTPC   = idxInitTPC !== -1 && nextHeaderTPC.includes("DATE");
+  const tpcOffsets    = isPairedTPC ? [0, 2, 4, 6, 8] : [0, 1, 2, 3, 4]; // [Inisial, TPC 1, TPC 2, TPC 3, TPC 4]
+  const soilOffsets   = [0, 1, 2, 3, 4, 5]; // [Inisial, Soil 1, Soil 2, Soil 3, Soil 4, Soil 5]
+
+  const tpcCounts  = [0, 0, 0, 0, 0];
+  const soilCounts = [0, 0, 0, 0, 0, 0];
+
+  dataRows.forEach(r => {
+    if (idxInitTPC !== -1) {
+      tpcOffsets.forEach((off, i) => {
+        if (isValid(r[idxInitTPC + off])) tpcCounts[i]++;
+      });
+    }
+    if (idxInitPH !== -1) {
+      soilOffsets.forEach((off, i) => {
+        if (isValid(r[idxInitPH + off])) soilCounts[i]++;
+      });
+    }
+  });
+
+  renderProgressLists(totalGrid, cInit, cTPC, cSoil, cBioS, cBioA, tpcCounts, soilCounts);
+
+  renderTableByIndex(dataRows, {
+    idxGrid, idxSub, idxInit, idxInitQ, idxT1, idxT2, idxT3, idxLast, idxProgQ, idxUrea, idxTSP, idxDolo, idxKohe, idxBulk
+  }, isValid);
+}
+
+function renderTargetAndSamplingCards(progQ, cSampledTph, total) {
+  const pct = (n) => total > 0 ? ((n / total) * 100).toFixed(1) : "0.0";
+
+  const countTKC = progQ.TKC || 0;
+  const countTKB = progQ.TKB || 0;
+  const countTKA = progQ.TKA || 0;
+  const countNoStatus = Math.max(0, total - (countTKC + countTKB + countTKA));
+  const sisaTargetTkc = Math.max(0, total - countTKC);
+
+  document.getElementById("tkcTargetBadge").textContent = `Tercapai TKC: ${countTKC}/${total} (${pct(countTKC)}%)`;
+
+  document.getElementById("qualityStackedBar").innerHTML = total === 0 ? "" : `
+    <div class="seg seg-tkc" style="width:${pct(countTKC)}%" title="TKC: ${countTKC} (${pct(countTKC)}%)">${countTKC > 0 ? pct(countTKC) + "%" : ""}</div>
+    <div class="seg seg-tkb" style="width:${pct(countTKB)}%" title="TKB: ${countTKB} (${pct(countTKB)}%)">${countTKB > 0 ? pct(countTKB) + "%" : ""}</div>
+    <div class="seg seg-tka" style="width:${pct(countTKA)}%" title="TKA: ${countTKA} (${pct(countTKA)}%)">${countTKA > 0 ? pct(countTKA) + "%" : ""}</div>
+    <div class="seg seg-unsampled" style="width:${pct(countNoStatus)}%" title="Belum Ada Status: ${countNoStatus} (${pct(countNoStatus)}%)">${countNoStatus > 0 ? pct(countNoStatus) + "%" : ""}</div>
+  `;
+
+  document.getElementById("qualityTargetGrid").innerHTML = `
+    <div class="tbox">
+      <span><i class="dot" style="background:#1b7a48"></i>Sudah TKC</span>
+      <b style="color:#17683e">${countTKC}</b>
+      <small>${pct(countTKC)}% tercapai</small>
+    </div>
+    <div class="tbox">
+      <span><i class="dot" style="background:#e09119"></i>Masih TKB</span>
+      <b style="color:#936100">${countTKB}</b>
+      <small>${pct(countTKB)}% dari total</small>
+    </div>
+    <div class="tbox">
+      <span><i class="dot" style="background:#c93434"></i>Masih TKA</span>
+      <b style="color:#a22c2c">${countTKA}</b>
+      <small>${pct(countTKA)}% dari total</small>
+    </div>
+    <div class="tbox">
+      <span>Sisa Target TKC</span>
+      <b>${sisaTargetTkc}</b>
+      <small>${countNoStatus > 0 ? `${countNoStatus} belum dinilai` : "Semua sudah dinilai"}</small>
+    </div>
+  `;
+
+  const unsampledCount = Math.max(0, total - cSampledTph);
+  document.getElementById("samplingPctBadge").textContent = `Sudah Sampling: ${cSampledTph}/${total} (${pct(cSampledTph)}%)`;
+
+  document.getElementById("samplingStackedBar").innerHTML = total === 0 ? "" : `
+    <div class="seg seg-sampled" style="width:${pct(cSampledTph)}%" title="Sudah Sampling: ${cSampledTph} (${pct(cSampledTph)}%)">${cSampledTph > 0 ? pct(cSampledTph) + "%" : ""}</div>
+    <div class="seg seg-unsampled" style="width:${pct(unsampledCount)}%" title="Belum Sampling: ${unsampledCount} (${pct(unsampledCount)}%)">${unsampledCount > 0 ? pct(unsampledCount) + "%" : ""}</div>
+  `;
+
+  document.getElementById("samplingTargetGrid").innerHTML = `
+    <div class="tbox">
+      <span>Total Sub-Grid</span>
+      <b>${total}</b>
+      <small>100% area lokasi</small>
+    </div>
+    <div class="tbox">
+      <span><i class="dot" style="background:#1c6da4"></i>Sudah Sampling</span>
+      <b style="color:#12385e">${cSampledTph}</b>
+      <small>${pct(cSampledTph)}% sudah diuji</small>
+    </div>
+    <div class="tbox">
+      <span><i class="dot" style="background:#94a3b8"></i>Belum Sampling</span>
+      <b style="color:#475569">${unsampledCount}</b>
+      <small>${pct(unsampledCount)}% belum diuji</small>
+    </div>
+  `;
+}
+
+function renderTphChart(dataCounts) {
+  if (chartInstances.tph) chartInstances.tph.destroy();
+  chartInstances.tph = new Chart(document.getElementById("tphChart"), {
+    type: "bar",
+    data: {
+      labels: ["T1", "T2", "T3", "Last TPH"],
+      datasets: [{ label: "Grid Ter-monitoring", data: dataCounts, backgroundColor: "#1c6da4", borderRadius: 6 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+  });
+}
+
+function renderQualityCharts(initQ, progQ, total) {
+  const createPie = (canvasId, qData) => {
+    if (chartInstances[canvasId]) chartInstances[canvasId].destroy();
+    chartInstances[canvasId] = new Chart(document.getElementById(canvasId), {
+      type: "doughnut",
+      data: {
+        labels: ["TKA", "TKB", "TKC"],
+        datasets: [{ data: [qData.TKA, qData.TKB, qData.TKC], backgroundColor: ["#e74c3c", "#f39c12", "#2ecc71"] }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
+    });
+  };
+
+  createPie("qualInitial", initQ);
+  createPie("qualProgress", progQ);
+
+  const createListHtml = (qData) => `
+    <div class="r"><span>TKA</span><div class="bar"><i style="width:${(qData.TKA/(total||1)*100)}%;background:#e74c3c"></i></div><b>${qData.TKA}</b></div>
+    <div class="r"><span>TKB</span><div class="bar"><i style="width:${(qData.TKB/(total||1)*100)}%;background:#f39c12"></i></div><b>${qData.TKB}</b></div>
+    <div class="r"><span>TKC</span><div class="bar"><i style="width:${(qData.TKC/(total||1)*100)}%;background:#2ecc71"></i></div><b>${qData.TKC}</b></div>
+  `;
+
+  document.getElementById("iq").innerHTML = createListHtml(initQ);
+  document.getElementById("pq").innerHTML = createListHtml(progQ);
+}
+
+function renderMaterialChart(matSum) {
+  if (chartInstances.mat) chartInstances.mat.destroy();
+  chartInstances.mat = new Chart(document.getElementById("matChart"), {
+    type: "bar",
+    data: {
+      labels: ["Urea (Kg)", "TSP (Kg)", "Dolomit (Kg)", "Kohe (Ton)", "Bulking Agent (m³)"],
+      datasets: [{ label: "Total Material Digunakan", data: [matSum.Urea, matSum.TSP, matSum.Dolomit, matSum.Kohe, matSum.Bulking], backgroundColor: "#2375a6", borderRadius: 6 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+  });
+}
+
+function renderProgressLists(total, cTPH, cTPC, cSoil, cBios, cBioa, tpcCounts, soilCounts) {
+  const t = Math.max(1, total);
+
+  document.getElementById("stages").innerHTML = `
+    <div class="r"><span>Inisial TPH</span><div class="bar"><i style="width:${(cTPH/t*100)}%"></i></div><b>${cTPH}/${total}</b></div>
+    <div class="r"><span>Inisial TPC</span><div class="bar"><i style="width:${(cTPC/t*100)}%"></i></div><b>${cTPC}/${total}</b></div>
+    <div class="r"><span>Inisial Soil</span><div class="bar"><i style="width:${(cSoil/t*100)}%"></i></div><b>${cSoil}/${total}</b></div>
+  `;
+
+  document.getElementById("extra").innerHTML = `
+    <div class="r"><span>Biostimulasi</span><div class="bar"><i style="width:${(cBios/t*100)}%"></i></div><b>${cBios}/${total}</b></div>
+    <div class="r"><span>Bioaugmentasi</span><div class="bar"><i style="width:${(cBioa/t*100)}%"></i></div><b>${cBioa}/${total}</b></div>
+  `;
+
+  const tpcLabels = ["Inisial TPC", "TPC 1", "TPC 2", "TPC 3", "TPC 4"];
+  document.getElementById("tpcProgress").innerHTML = tpcLabels.map((lbl, i) => {
+    const val = tpcCounts[i] || 0;
+    return `<div class="r"><span>${lbl}</span><div class="bar"><i style="width:${(val/t*100)}%"></i></div><b>${val}/${total}</b></div>`;
+  }).join("");
+
+  const soilLabels = ["Inisial Soil", "Soil 1", "Soil 2", "Soil 3", "Soil 4", "Soil 5"];
+  document.getElementById("soilProgress").innerHTML = soilLabels.map((lbl, i) => {
+    const val = soilCounts[i] || 0;
+    return `<div class="r"><span>${lbl}</span><div class="bar"><i style="width:${(val/t*100)}%"></i></div><b>${val}/${total}</b></div>`;
+  }).join("");
+}
+
+function renderTableByIndex(rows, idxs, isValid) {
+  const tbody = document.getElementById("body");
+  tbody.innerHTML = "";
+
+  const getBadge = (val) => {
+    if (!val || val === "-") return "-";
+    const v = String(val).trim().toUpperCase();
+    if (v === "TKA") return `<span class="badge tka">TKA</span>`;
+    if (v === "TKB") return `<span class="badge tkb">TKB</span>`;
+    if (v === "TKC") return `<span class="badge tkc">TKC</span>`;
+    return val;
+  };
+
+  const getVal = (row, idx) => (idx !== -1 && row[idx] !== undefined && String(row[idx]).trim() !== "") ? row[idx] : "-";
+
+  rows.forEach((r, idx) => {
+    const progStatus = idxs.idxProgQ !== -1 ? String(r[idxs.idxProgQ] || "").trim().toUpperCase() : "";
+    const isSampled = (idxs.idxT1 !== -1 && isValid(r[idxs.idxT1])) ||
+                      (idxs.idxT2 !== -1 && isValid(r[idxs.idxT2])) ||
+                      (idxs.idxT3 !== -1 && isValid(r[idxs.idxT3])) ||
+                      (idxs.idxLast !== -1 && isValid(r[idxs.idxLast]));
+
+    const tr = document.createElement("tr");
+    tr.dataset.prog = progStatus;
+    tr.dataset.sampled = isSampled ? "1" : "0";
+    tr.innerHTML = `
+      <td>${idx + 1}</td>
+      <td>${getVal(r, idxs.idxGrid)}</td>
+      <td>${getVal(r, idxs.idxSub)}</td>
+      <td>${getVal(r, idxs.idxInit)}</td>
+      <td>${getBadge(getVal(r, idxs.idxInitQ))}</td>
+      <td>${getVal(r, idxs.idxT1)}</td>
+      <td>${getVal(r, idxs.idxT2)}</td>
+      <td>${getVal(r, idxs.idxT3)}</td>
+      <td>${getVal(r, idxs.idxLast)}</td>
+      <td>${getBadge(getVal(r, idxs.idxProgQ))}</td>
+      <td>${getVal(r, idxs.idxUrea)}</td>
+      <td>${getVal(r, idxs.idxTSP)}</td>
+      <td>${getVal(r, idxs.idxDolo)}</td>
+      <td>${getVal(r, idxs.idxKohe)}</td>
+      <td>${getVal(r, idxs.idxBulk)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  filterTable();
+}
+
+function setQuickFilter(mode, btn) {
+  activeQuickFilter = mode;
+  document.querySelectorAll(".qf-btn").forEach(b => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  filterTable();
+}
+
+function filterTable() {
+  const query = document.getElementById("search").value.toLowerCase();
+  const rows = document.querySelectorAll("#body tr");
+  let visibleCount = 0;
+
+  rows.forEach(tr => {
+    const text = tr.innerText.toLowerCase();
+    const prog = tr.dataset.prog || "";
+    const sampled = tr.dataset.sampled === "1";
+
+    let matchQuick = true;
+    if (activeQuickFilter === "TKC") matchQuick = (prog === "TKC");
+    else if (activeQuickFilter === "TKB") matchQuick = (prog === "TKB");
+    else if (activeQuickFilter === "TKA") matchQuick = (prog === "TKA");
+    else if (activeQuickFilter === "NOT_TKC") matchQuick = (prog !== "TKC");
+    else if (activeQuickFilter === "UNSAMPLED") matchQuick = !sampled;
+
+    const show = text.includes(query) && matchQuick;
+    tr.style.display = show ? "" : "none";
+    if (show) visibleCount++;
+  });
+
+  const infoEl = document.getElementById("tableCountInfo");
+  if (infoEl) infoEl.textContent = `Menampilkan ${visibleCount} dari ${rows.length} sub-grid`;
+}
+
+window.onload = init;
+</script>
+</body>
+</html>
