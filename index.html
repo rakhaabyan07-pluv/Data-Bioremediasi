@@ -36,7 +36,9 @@ h3{font-size:13px;margin:16px 0 8px}
 .stat b{font-size:19px;display:block}
 .stat span{font-size:10px;color:#687487}
 .list{display:grid;gap:8px}
-.r{display:grid;grid-template-columns:135px 1fr 60px;gap:9px;align-items:center;font-size:12px}
+.r{display:grid;grid-template-columns:135px 1fr 115px;gap:9px;align-items:center;font-size:12px}
+.r b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.r b small{font-weight:600;color:#687487}
 .bar{height:9px;background:#edf1f5;border-radius:20px;overflow:hidden}
 .bar i{display:block;height:100%;background:#1c6da4}
 .bio-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin-top:13px}
@@ -700,29 +702,31 @@ function renderMaterialChart(matSum) {
 
 function renderProgressLists(total, cTPH, cTPC, cSoil, cBios, cBioa, tpcCounts, soilCounts) {
   const t = Math.max(1, total);
+  const fmtRow = (label, val) => {
+    const pct = total > 0 ? ((val / total) * 100).toFixed(1).replace(".", ",") : "0,0";
+    return `<div class="r"><span>${label}</span><div class="bar"><i style="width:${(val/t*100)}%"></i></div><b>${val}/${total} <small>(${pct}%)</small></b></div>`;
+  };
 
-  document.getElementById("stages").innerHTML = `
-    <div class="r"><span>Inisial TPH</span><div class="bar"><i style="width:${(cTPH/t*100)}%"></i></div><b>${cTPH}/${total}</b></div>
-    <div class="r"><span>Inisial TPC</span><div class="bar"><i style="width:${(cTPC/t*100)}%"></i></div><b>${cTPC}/${total}</b></div>
-    <div class="r"><span>Inisial Soil</span><div class="bar"><i style="width:${(cSoil/t*100)}%"></i></div><b>${cSoil}/${total}</b></div>
-  `;
+  document.getElementById("stages").innerHTML = [
+    fmtRow("Inisial TPH", cTPH),
+    fmtRow("Inisial TPC", cTPC),
+    fmtRow("Inisial Soil", cSoil)
+  ].join("");
 
-  document.getElementById("extra").innerHTML = `
-    <div class="r"><span>Biostimulasi</span><div class="bar"><i style="width:${(cBios/t*100)}%"></i></div><b>${cBios}/${total}</b></div>
-    <div class="r"><span>Bioaugmentasi</span><div class="bar"><i style="width:${(cBioa/t*100)}%"></i></div><b>${cBioa}/${total}</b></div>
-  `;
+  document.getElementById("extra").innerHTML = [
+    fmtRow("Biostimulasi", cBios),
+    fmtRow("Bioaugmentasi", cBioa)
+  ].join("");
 
   const tpcLabels = ["Inisial TPC", "TPC 1", "TPC 2", "TPC 3", "TPC 4"];
-  document.getElementById("tpcProgress").innerHTML = tpcLabels.map((lbl, i) => {
-    const val = tpcCounts[i] || 0;
-    return `<div class="r"><span>${lbl}</span><div class="bar"><i style="width:${(val/t*100)}%"></i></div><b>${val}/${total}</b></div>`;
-  }).join("");
+  document.getElementById("tpcProgress").innerHTML = tpcLabels
+    .map((lbl, i) => fmtRow(lbl, tpcCounts[i] || 0))
+    .join("");
 
   const soilLabels = ["Inisial Soil", "Soil 1", "Soil 2", "Soil 3", "Soil 4", "Soil 5"];
-  document.getElementById("soilProgress").innerHTML = soilLabels.map((lbl, i) => {
-    const val = soilCounts[i] || 0;
-    return `<div class="r"><span>${lbl}</span><div class="bar"><i style="width:${(val/t*100)}%"></i></div><b>${val}/${total}</b></div>`;
-  }).join("");
+  document.getElementById("soilProgress").innerHTML = soilLabels
+    .map((lbl, i) => fmtRow(lbl, soilCounts[i] || 0))
+    .join("");
 }
 
 function renderTableByIndex(rows, idxs, isValid) {
